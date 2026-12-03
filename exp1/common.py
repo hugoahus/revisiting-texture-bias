@@ -131,6 +131,24 @@ MODELS = [
     ('CLIP ViT', 'vit_base_patch16_clip_224'),
 ]
 
+# Weights matching the paper's description (supplement, Tables 9-10) where timm 1.0.9's default weights
+# for the code's model names differ. Run with:  python exp1/evaluate.py --paper-weights
+# Rows are named '<paper name> [<weights>]' and compared with the same row of the paper's Table 3.
+#   ConvNeXt:      paper = ImageNet-1k only, 82.1%       default = convnext_tiny.in12k_ft_in1k
+#   EfficientNet:  paper = Noisy Student (JFT-300M)     default = efficientnet_b5.sw_in12k_ft_in1k
+#   EfficientNetV2: Table 3 = 24.0M params (rw_s)       code = efficientnetv2_rw_t (13.6M)
+#   Swin:          paper = no extra pretraining          default = swin_base...ms_in22k_ft_in1k
+#   CLIP ViT:      paper = OpenAI CLIP (400M pairs)      default = ...clip_224.laion2b_ft_in12k_in1k
+#                  (a 1000-class head needs ImageNet fine-tuning, so 'openai_ft_in1k' is the closest match;
+#                   the paper's "0-shot" CLIP cannot be what the code evaluates)
+PAPER_WEIGHTS = [
+    ('ConvNeXt [fb_in1k]', 'convnext_tiny.fb_in1k'),
+    ('EfficientNet [ns_jft_in1k]', 'tf_efficientnet_b5.ns_jft_in1k'),
+    ('EfficientNetV2 [rw_s]', 'efficientnetv2_rw_s.ra2_in1k'),
+    ('Swin [ms_in1k]', 'swin_base_patch4_window7_224.ms_in1k'),
+    ('CLIP ViT [openai_ft_in1k]', 'vit_base_patch16_clip_224.openai_ft_in1k'),
+]
+
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 

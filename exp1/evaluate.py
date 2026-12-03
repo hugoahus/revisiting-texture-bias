@@ -23,7 +23,7 @@ import torch
 from PIL import Image
 from torchvision import transforms as T
 
-from common import (CATEGORIES, CONDITIONS, INDEX_TO_CATEGORY, IMAGENET_MEAN, IMAGENET_STD, MODELS,
+from common import (CATEGORIES, CONDITIONS, INDEX_TO_CATEGORY, IMAGENET_MEAN, IMAGENET_STD, MODELS, PAPER_WEIGHTS,
                     category_probs, load_model, results_dir, seed_everything, set_dir, suppression_transform)
 
 
@@ -83,7 +83,11 @@ def main():
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--regen', action='store_true', help='re-create the suppressed images')
     ap.add_argument('--no-pretrained', action='store_true', help='random weights; only for testing the code')
+    ap.add_argument('--paper-weights', action='store_true',
+                    help='evaluate the weights described in the paper\'s supplement instead (see PAPER_WEIGHTS)')
     args = ap.parse_args()
+    if args.paper_weights:
+        args.models = [arch for _, arch in PAPER_WEIGHTS]
 
     sel = pd.read_csv(results_dir(args.set) / 'selection.csv').sort_values('filename')
     files = sel['filename'].tolist()
@@ -101,7 +105,7 @@ def main():
         done = set(map(tuple, prev.drop_duplicates().values))
 
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    paper_name = {arch: name for name, arch in MODELS}
+    paper_name = {arch: name for name, arch in MODELS + PAPER_WEIGHTS}
     for arch in args.models:
         todo = [c for c, _, _ in conditions if (arch, c) not in done]
         if not todo:

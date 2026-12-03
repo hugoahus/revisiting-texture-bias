@@ -102,8 +102,9 @@ def main():
             row = dict(model=model, condition=cond, ours=val)
             if cond in ci:
                 row['ci_low'], row['ci_high'] = ci[cond]
-            if model in PAPER.index and cond in PAPER.columns:
-                row['paper'] = PAPER.loc[model, cond]
+            base = model.split(' [')[0]   # 'ConvNeXt [fb_in1k]' is compared with the paper's 'ConvNeXt' row
+            if base in PAPER.index and cond in PAPER.columns:
+                row['paper'] = PAPER.loc[base, cond]
                 row['diff'] = val - row['paper']
             rows.append(row)
     out = pd.DataFrame(rows)
