@@ -9,8 +9,12 @@ Metric definitions (LV, HFE, GC) are copied from the authors' script. Our assump
   * LV and HFE are divided by the original image's value and clipped to [0, 1] (the paper says all metrics
     are "normalized to the range [0, 1]"; Patch Shuffle gets exactly 1.000 in Table 2)
   * metric window size / radius = 11 (eval_k in the authors' script)
-  * Texture / Shape = harmonic mean of the two metrics per image, averaged over images
-    (the harmonic mean of the averages is also reported)
+  * Texture / Shape = arithmetic mean of the two metrics (LV, HFE) / (ESSIM, GC). This reproduces every
+    Texture/Shape entry of the paper's Table 2 from its own metric columns (e.g. Box Blur Shape:
+    (0.436 + 0.289) / 2 = 0.363), whereas a harmonic mean does not (0.348). The harmonic means are kept
+    in the CSV (columns 'Texture (HM)', 'Shape (HM)') for comparison
+  * only the 800 PNG files in <set>/original/ are used (the folder also holds the JPEG copies made by
+    select_imagenet16.py, which would count every image twice)
 
 Usage:
     python exp1/table2_metrics.py                 # the 800 images of set 'confident'
@@ -116,7 +120,8 @@ def process(args):
             lv, hfe = min(lv, 1.0), min(hfe, 1.0)
         es, gc = edge_ssim(g0, g), gradient_correlation(g0, g)
         rows.append(dict(image=path.name, transform=name, LV=lv, HFE=hfe, ESSIM=es, GC=gc,
-                         Texture=hm(lv, hfe), Shape=hm(es, gc)))
+                         Texture=(lv + hfe) / 2, Shape=(es + gc) / 2,
+                         **{'Texture (HM)': hm(lv, hfe), 'Shape (HM)': hm(es, gc)}))
     return rows
 
 
@@ -127,15 +132,14 @@ def main():
     ap.add_argument('--no-clip', action='store_true')
     args = ap.parse_args()
 
-    files = sorted((set_dir(args.set) / 'original').iterdir())
+    files = sorted((set_dir(args.set) / 'original').glob('*.png'))  # PNGs written by evaluate.py, not the JPEG copies
+    if not files:
+        raise SystemExit(f'No PNG images in {set_dir(args.set) / "original"}. Run exp1/evaluate.py --set {args.set} first.')
     with Pool(args.workers) as pool:
         per_image = [r for rows in pool.imap(process, [(f, i, not args.no_clip) for i, f in enumerate(files)],
                                              chunksize=8) for r in rows]
     df = pd.DataFrame(per_image)
-    table = df.groupby('transform', sort=False)[COLS].mean()
-    means = df.groupby('transform', sort=False)[['LV', 'HFE', 'ESSIM', 'GC']].mean()
-    table['Texture (HM of means)'] = [hm(a, b) for a, b in zip(means.LV, means.HFE)]
-    table['Shape (HM of means)'] = [hm(a, b) for a, b in zip(means.ESSIM, means.GC)]
+    table = df.groupby('transform', sort=False)[COLS + ['Texture (HM)', 'Shape (HM)']].mean()
 
     out = REPO / 'results' / 'table2'
     out.mkdir(parents=True, exist_ok=True)
