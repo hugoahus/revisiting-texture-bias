@@ -9,14 +9,14 @@ hydra:
   run:  
     dir: .
   sweep:
-    dir: /data/tomburgert/data/hydra_multirun3
+    dir: ${oc.env:DATA_ROOT}/hydra_multirun
 
 params:
   seed: 1
-  cuda_no: 5
+  cuda_no: 0
   max_epochs: 100
   dataset: food101
-  num_workers: 1
+  num_workers: 8
   batch_size: 32
   pin_memory: true
 dataaug:
@@ -36,4 +36,4 @@ optimizer:
   eta_min: 0.000001
 logging:
   save_checkpoint: true
-  exp_dir: /data/tomburgert/data/logs
+  exp_dir: ${oc.env:DATA_ROOT}/logs

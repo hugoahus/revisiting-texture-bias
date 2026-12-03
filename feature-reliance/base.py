@@ -229,6 +229,17 @@ class BaseModel(pl.LightningModule):
         return MetricCollection(metrics)
 
     def chunk_wise_metric_calculation(self, probs, y, metric, chunk_size=1000):
+        # [repro] With deterministic=True, torchmetrics replaces bincount by a (chunk x num_classes^2) tensor:
+        # 1000 x 1000^2 int64 = 8 GB for ImageNet (out of memory). Counting integers is exact either way,
+        # so deterministic mode is switched off only while the metrics are computed.
+        was_deterministic = torch.are_deterministic_algorithms_enabled()
+        torch.use_deterministic_algorithms(False)
+        try:
+            return self._chunk_wise_metric_calculation(probs, y, metric, chunk_size)
+        finally:
+            torch.use_deterministic_algorithms(was_deterministic)
+
+    def _chunk_wise_metric_calculation(self, probs, y, metric, chunk_size=1000):
         # Reset the metrics before accumulating new results
         metric.reset()
 

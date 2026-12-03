@@ -24,10 +24,10 @@ name2target = {
 class ImageNet16Dataset(Dataset):
     def __init__(self, dataset_path: str, split: str = None, transform: Optional[transforms.Compose] = None):
         self.dataset_path = dataset_path
-        self.image_names = os.listdir(dataset_path)
+        self.image_names = sorted(os.listdir(dataset_path))  # [repro] sorted: deterministic order
         self.image_names = [image for image in self.image_names if image.split('_')[1] != 'checkpoints']
         self.transform = transform
-        imagenet = datasets.ImageNet(root='/data_read_only/imagenet2012/imagenet_pytorch', split='val')
+        imagenet = datasets.ImageNet(root=os.path.join(os.environ['DATA_ROOT'], 'imagenet'), split='val')  # [repro]
         self.wnid_to_idx = imagenet.wnid_to_idx
 
     def __getitem__(self, idx: int):

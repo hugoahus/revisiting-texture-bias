@@ -21,7 +21,7 @@ def update_dataset_parameter(cfg, dataset):
         yaml_file = yaml.safe_load(f)
 
     cfg.dataset.task         = yaml_file[dataset]['task']
-    cfg.dataset.root_path    = yaml_file[dataset]['root_path']
+    cfg.dataset.root_path    = os.path.expandvars(yaml_file[dataset]['root_path'])  # [repro] resolve ${DATA_ROOT}
     cfg.dataset.num_classes  = yaml_file[dataset]['num_classes']
     cfg.dataset.num_channels = yaml_file[dataset]['num_channels']
 
@@ -88,8 +88,11 @@ def main(cfg):
         log_flag = 'pretrained'
 
         if not cfg.model.timm_pretrained:
-            imagenet_path_suffix = 'computer_vision/imagenet/{}/from_scratch/version_0/checkpoints/best_model.ckpt'.format(cfg.model.name)
-            imagenet_path_full = os.path.join('/data/tomburgert/data/logs_feature_bias', imagenet_path_suffix)
+            if cfg.model.pretrained_ckpt is not None:  # [repro] our ImageNet checkpoint (e.g. converted torchvision weights)
+                imagenet_path_full = cfg.model.pretrained_ckpt
+            else:
+                imagenet_path_suffix = 'computer_vision/imagenet/{}/from_scratch/version_0/checkpoints/best_model.ckpt'.format(cfg.model.name)
+                imagenet_path_full = os.path.join('/data/tomburgert/data/logs_feature_bias', imagenet_path_suffix)
 
             # Step 2: Load the pretrained checkpoint
             checkpoint = torch.load(imagenet_path_full)["state_dict"]
@@ -102,7 +105,11 @@ def main(cfg):
             }
 
             # Step 4: Load weights with `strict=False` to ignore missing keys
-            model.load_state_dict(filtered_checkpoint, strict=False)
+            missing, unexpected = model.load_state_dict(filtered_checkpoint, strict=False)
+            # [repro] strict=False would silently ignore a key mismatch; make sure only the classifier head is new
+            assert len(unexpected) == 0, unexpected
+            assert all(k.endswith(('fc.weight', 'fc.bias', 'classifier.weight', 'classifier.bias')) for k in missing), missing
+            print('Loaded ImageNet weights from {} ({} tensors, new head: {})'.format(imagenet_path_full, len(filtered_checkpoint), missing))
     else:
         log_flag = 'from_scratch'
 
@@ -113,7 +120,7 @@ def main(cfg):
         callbacks=callbacks,
         devices=[0],
         enable_checkpointing=cfg.logging.save_checkpoint,
-        max_epochs=cfg.params.max_epochs,
+        max_epochs=cfg.params.trainer_epochs or cfg.params.max_epochs,  # [repro] see config.py
         logger=CSVLogger(save_dir=logging_dir, name=''),
         deterministic=True
     )

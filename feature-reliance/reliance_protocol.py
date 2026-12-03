@@ -10,6 +10,11 @@ parser.add_argument("-d", "--datasets", nargs="+", type=str, required=True)
 parser.add_argument("-m", "--models", nargs="+", type=str, required=True)
 parser.add_argument("--pretrained", action='store_true', help="Use pretrained model")
 parser.add_argument("-l", "--exp_dir", type=str, default="/data/tomburgert/data/logs_feature_bias/computer_vision")
+# [repro] run only some suppression setups (by protocol name without the "resize_" prefix), and pass extra overrides
+parser.add_argument("--setups", nargs="+", type=str, default=None,
+                    help="e.g. no_suppression patch_shuffle bilateral grayscale (default: all)")
+parser.add_argument("--extra", nargs="*", type=str, default=[],
+                    help="extra key=value overrides passed to test.py, e.g. params.num_workers=8")
 args = parser.parse_args()
 
 print(args.datasets)
@@ -23,7 +28,7 @@ BASE_PARAMETERS = {
     'model.pretrained': [args.pretrained],
     'logging.exp_dir': [args.exp_dir],
     'model.pretrained_version': [0],
-    'params.cuda_no': [5],
+    'params.cuda_no': [0],  # [repro] was 5
     'params.seed': [1]
 }
 
@@ -135,6 +140,12 @@ ALL_SETUPS = [
     BILATERAL_AND_GRAYSCALE_PARAMETERS
 ]
 
+# [repro] keep only the requested setups
+if args.setups is not None:
+    names = ['{}_{}'.format(base_test_transform, n) for n in args.setups]
+    ALL_SETUPS = [S for S in ALL_SETUPS if S['params.protocol_name'][0] in names]
+    assert len(ALL_SETUPS) == len(args.setups), 'unknown setup name in {}'.format(args.setups)
+
 for dataset in args.datasets:
     for model in args.models:
 
@@ -170,7 +181,7 @@ for dataset in args.datasets:
                         param_updates = dict(zip(other_keys, list(other_combination) + [d, c]))
                         print(f"Running test with parameters: {param_updates}")
                         overrides = [f"{key}={value}" for key, value in param_updates.items()]
-                        subprocess.run([python_exe, TEST_SCRIPT_PATH, *overrides])
+                        subprocess.run([python_exe, TEST_SCRIPT_PATH, *overrides, *args.extra], check=True)  # [repro] extra overrides, stop on error
 
             elif ALL_PARAMETERS['params.protocol_name'][0] == 'resize_bilateral_patch_shuffle':
                 # Zip bilateral_d and sigma_color
@@ -193,7 +204,7 @@ for dataset in args.datasets:
                         param_updates = dict(zip(other_keys, list(other_combination) + [d, c, g]))
                         print(f"Running test with parameters: {param_updates}")
                         overrides = [f"{key}={value}" for key, value in param_updates.items()]
-                        subprocess.run([python_exe, TEST_SCRIPT_PATH, *overrides])
+                        subprocess.run([python_exe, TEST_SCRIPT_PATH, *overrides, *args.extra], check=True)  # [repro] extra overrides, stop on error
 
             elif ALL_PARAMETERS['params.protocol_name'][0] == 'resize_gaussianblur2':
                 # Zip bilateral_d and sigma_color
@@ -215,7 +226,7 @@ for dataset in args.datasets:
                         param_updates = dict(zip(other_keys, list(other_combination) + [k, s]))
                         print(f"Running test with parameters: {param_updates}")
                         overrides = [f"{key}={value}" for key, value in param_updates.items()]
-                        subprocess.run([python_exe, TEST_SCRIPT_PATH, *overrides])
+                        subprocess.run([python_exe, TEST_SCRIPT_PATH, *overrides, *args.extra], check=True)  # [repro] extra overrides, stop on error
 
             else:
                 # Default Cartesian product for other transformations
@@ -226,4 +237,4 @@ for dataset in args.datasets:
                     param_updates = dict(zip(parameter_keys, combination))
                     print(f"Running test with parameters: {param_updates}")
                     overrides = [f"{key}={value}" for key, value in param_updates.items()]
-                    subprocess.run([python_exe, TEST_SCRIPT_PATH, *overrides])
+                    subprocess.run([python_exe, TEST_SCRIPT_PATH, *overrides, *args.extra], check=True)  # [repro] extra overrides, stop on error

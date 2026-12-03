@@ -8,6 +8,7 @@ class GeneralParameter:
     seed: int = 1
     cuda_no: str = '2'
     max_epochs: int = 100
+    trainer_epochs: Optional[int] = None  # [repro] stop training after this many epochs; LR schedule still uses max_epochs
     num_workers: int = 4
     batch_size: int = 32
     dataset: str = 'food101'
@@ -50,6 +51,7 @@ class Network:
     pretrained: bool = False
     pretrained_version: int = 0
     timm_pretrained: bool = False
+    pretrained_ckpt: Optional[str] = None  # [repro] path to ImageNet checkpoint used for fine-tuning
 
 
 @dataclass

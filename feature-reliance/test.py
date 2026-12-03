@@ -21,7 +21,7 @@ def update_dataset_parameter(cfg, dataset):
         yaml_file = yaml.safe_load(f)
 
     cfg.dataset.task         = yaml_file[dataset]['task']
-    cfg.dataset.root_path    = yaml_file[dataset]['root_path']
+    cfg.dataset.root_path    = os.path.expandvars(yaml_file[dataset]['root_path'])  # [repro] resolve ${DATA_ROOT}
     cfg.dataset.num_classes  = yaml_file[dataset]['num_classes']
     cfg.dataset.num_channels = yaml_file[dataset]['num_channels']
 
@@ -60,7 +60,7 @@ def main(cfg):
         train_transform=get_transform(**cfg.dataaug, split='train', dataset=cfg.params.dataset),
         test_transform=get_transform(**cfg.dataaug, split='test', dataset=cfg.params.dataset)
     )
-    dm.setup()
+    dm.setup('test')  # [repro] only the test split is needed; avoids loading e.g. the ImageNet train set
 
     network = get_network(cfg.model.name, cfg.dataset.num_channels, cfg.dataset.num_classes, cfg.model.timm_pretrained)
     log_flag = 'pretrained' if cfg.model.pretrained else 'from_scratch'
